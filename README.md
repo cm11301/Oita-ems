@@ -23,7 +23,7 @@ npm test        # ビルド＋自動チェック（フロー・データ・時�
 - **公開中のファイル**はリポジトリ直下の `oita ems.html`、`sw.js`、`manifest.webmanifest`、`icon-180.png`、`icon-512.png`（GitHub Pages が main ブランチの直下から公開している）。
 - `dist/` はビルドのたびに作り直すのでコミットしない（`.gitignore`）。
 - `.nojekyll` は GitHub Pages にファイルを加工せずそのまま公開させるための空ファイル（README などがサイトのページとして表示されないように）。
-- 直下の `oita_ems_src_v*.zip` などは、GitHubに直接置く前の保存方法の名残（中身はこのソースと同じか古い版）。
+- 以前は版ごとにソースをzipにしてアップロードしていた（`oita_ems_source.zip`、`oita_ems_src_v1.7.0/1.7.2/1.7.8.zip`）。2026-12-16にリポジトリから外したが、コミット b09ff6e の時点の履歴から取り出せる。
 - `docs/screenshots/` は開発中の確認用の画面写真。
 
 ## 公開版を更新する手順
