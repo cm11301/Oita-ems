@@ -5,6 +5,7 @@ import { CARD_IMAGES } from "./assets/cardImages.js";
 import { HOSPITAL_DATA } from "./data.js";
 import { FLOW } from "./flow.js";
 import { DEPTS, DEPT_OF, DEPT_SOURCE } from "./depts.js";
+import { roadRoute, cellOf, byDistance, ROUTE_INFO } from "./route.js";
 
 const DEPT_LABEL = Object.fromEntries(DEPTS);
 
@@ -65,6 +66,21 @@ function haversine([la1, lo1], [la2, lo2]) {
   const a = Math.sin(dLa / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(dLo / 2) ** 2;
   return 12742 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+// 距離を出す施設（一般診療所と座標未確定の施設は出さない）に、直線距離（dist）と道のりの目安（road）を付ける
+function withDistance(h, pos) {
+  if (!pos || h.lat == null || h.type === "一般診療所" || h.coordVerified === false) return { ...h, dist: null, road: null };
+  return { ...h, dist: haversine([pos.lat, pos.lng], [h.lat, h.lng]), road: roadRoute(pos, h) };
+}
+// 現在地が道のりの表の範囲内か
+function inRouteArea(pos) { return !!ROUTE_INFO && cellOf(pos) >= 0; }
+const fmtKm = (d) => (d < 10 ? d.toFixed(1) : String(Math.round(d)));
+function DistBadge({ h }) {
+  if (h.road) return <Badge color="#1155CC" outline>🚑道のり{fmtKm(h.road.km)}km・約{Math.max(1, Math.round(h.road.min))}分</Badge>;
+  if (h.dist != null) return <Badge color="#1155CC" outline>📍直線{fmtKm(h.dist)}km</Badge>;
+  return null;
+}
+const ROUTE_NOTE = "道のり・時間は普通車で走った場合の目安です（渋滞・緊急走行は含みません）。地図データ © OpenStreetMap contributors";
 
 function slotInfo(slot) {
   if (slot === "weekday_day") return { label: "通常診療時間内（平日9〜18時・土曜9〜12時）", color: "#0B7A3B", icon: "☀️" };
@@ -264,9 +280,7 @@ function HospitalCard({ h, slot, rank, distance, showDepts }) {
           {(h.ageMin || h.ageMax) && (
             <Badge color="#B8590A" outline>対応年齢 {h.ageMin || "0"}〜{h.ageMax || ""}歳</Badge>
           )}
-          {distance != null && (
-            <Badge color="#1155CC" outline>📍{distance < 10 ? distance.toFixed(1) : Math.round(distance)}km</Badge>
-          )}
+          {distance != null && <DistBadge h={h} />}
         </div>
         {h.ageBands && (
           <div style={{ fontSize: 11.5, color: "#57574F", marginBottom: 4 }}>
@@ -630,7 +644,7 @@ function RefCard({ h, rank, dept }) {
           <Badge color={LEVEL_COLOR[h.type] || "#6B7280"}>{LEVEL_SHORT[h.type] || h.type}</Badge>
           <span style={{ fontSize: 12.5, color: "#57574F" }}>{h.city}</span>
           <span style={{ fontSize: 12, color: "#0B7A3B", background: "#E8F5EC", borderRadius: 5, padding: "2px 6px" }}>{h.area}医療圏</span>
-          {h.dist != null && <Badge color="#1155CC" outline>📍{h.dist < 10 ? h.dist.toFixed(1) : Math.round(h.dist)}km</Badge>}
+          <DistBadge h={h} />
         </div>
         <div style={{ fontSize: 11.5, color: "#57574F", lineHeight: 1.6 }}>
           <b>実施基準の掲載リスト：</b>{h._lists.length <= 4 ? h._lists.join("、") : `${h._lists.slice(0, 4).join("、")} ほか${h._lists.length - 4}件`}
@@ -653,11 +667,8 @@ function DeptSearch({ myPos, homeArea, onBack }) {
   const areas = useMemo(() => ["全て", ...new Set(base.map((h) => h.area))], [base]);
   const shownArea = areas.includes(area) ? area : "全て";
   const list = useMemo(() => {
-    const l = base.filter((h) => shownArea === "全て" || h.area === shownArea).map((h) => ({
-      ...h,
-      dist: myPos && h.lat != null && h.type !== "一般診療所" && h.coordVerified !== false ? haversine([myPos.lat, myPos.lng], [h.lat, h.lng]) : null,
-    }));
-    l.sort((a, b) => (a.dist != null && b.dist != null ? a.dist - b.dist : a.dist != null ? -1 : b.dist != null ? 1 : 0));
+    const l = base.filter((h) => shownArea === "全て" || h.area === shownArea).map((h) => withDistance(h, myPos));
+    l.sort(byDistance);
     return l;
   }, [base, shownArea, myPos]);
   const near = list.filter((h) => h.dist != null);
@@ -693,7 +704,8 @@ function DeptSearch({ myPos, homeArea, onBack }) {
       {dept && (
         <>
           <div style={{ fontSize: 12.5, color: "#57574F", margin: "0 0 8px 2px" }}>
-            {DEPT_LABEL[dept]}：{list.length}施設{myPos ? "（現在地から距離順）" : ""}<br /><span style={{ fontSize: 11.5, color: "#6B6B63" }}>📞 は各医療機関の代表番号です（救急外来の直通ではありません）</span>
+            {DEPT_LABEL[dept]}：{list.length}施設{myPos ? (inRouteArea(myPos) ? "（現在地から道のりの近い順）" : "（現在地から直線距離順）") : ""}<br />
+            {myPos && inRouteArea(myPos) && <><span style={{ fontSize: 11, color: "#6B6B63" }}>{ROUTE_NOTE}</span><br /></>}<span style={{ fontSize: 11.5, color: "#6B6B63" }}>📞 は各医療機関の代表番号です（救急外来の直通ではありません）</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
             {near.map((h, i) => <RefCard key={h.name} h={h} rank={i} dept={dept} />)}
@@ -904,22 +916,11 @@ export default function App() {
   }, [rawList, areaFilter, cityFilter]);
 
   const filtered = useMemo(() => {
-    let list = areaFilteredList.map((h) => ({
-      ...h,
-      // 一般診療所と座標未確定（coordVerified:false）の施設は距離を出さない
-      dist: myPos && h.lat != null && h.type !== "一般診療所" && h.coordVerified !== false
-        ? haversine([myPos.lat, myPos.lng], [h.lat, h.lng]) : null,
-    }));
+    // 一般診療所と座標未確定（coordVerified:false）の施設は距離を出さない
+    let list = areaFilteredList.map((h) => withDistance(h, myPos));
     list = list.filter((h) => levelFilter.has(h.type));
     if (deptFilter) list = list.filter((h) => (DEPT_OF[h.name] || []).includes(deptFilter));
-    if (sortByDistance && myPos) {
-      list.sort((a, b) => {
-        if (a.dist != null && b.dist != null) return a.dist - b.dist;
-        if (a.dist != null) return -1;
-        if (b.dist != null) return 1;
-        return 0;
-      });
-    }
+    if (sortByDistance && myPos) list.sort(byDistance);
     if (onlyAvailable) list = list.filter((h) => isAvailableNow(h, slot));
     return list;
   }, [areaFilteredList, levelFilter, onlyAvailable, slot, myPos, sortByDistance, deptFilter]);
@@ -1078,7 +1079,7 @@ export default function App() {
                   {geoStatus === "loading" && <span style={{ fontSize: 12.5, color: "#57574F" }}>📍 現在地を取得中…</span>}
                   {geoStatus === "ok" && (
                     <>
-                      <span style={{ fontSize: 12.5, color: "#0B7A3B", fontWeight: 700 }}>📍 現在地から距離順に表示中</span>
+                      <span style={{ fontSize: 12.5, color: "#0B7A3B", fontWeight: 700 }}>{inRouteArea(myPos) ? "🚑 現在地から道のりの近い順（所要時間の目安）" : "📍 現在地から直線距離順に表示中"}</span>
                       <button onClick={() => setSortByDistance((v) => !v)} style={{
                         marginLeft: "auto", padding: "5px 11px",
                         background: sortByDistance ? "#0B7A3B" : "#fff",
@@ -1086,6 +1087,9 @@ export default function App() {
                         borderRadius: 8, color: sortByDistance ? "#fff" : "#57574F", fontSize: 11.5, cursor: "pointer", fontWeight: 700,
                       }}>{sortByDistance ? "✓ 距離順" : "距離順にする"}</button>
                     </>
+                  )}
+                  {geoStatus === "ok" && inRouteArea(myPos) && (
+                    <span style={{ flexBasis: "100%", fontSize: 11, color: "#57574F", lineHeight: 1.5 }}>{ROUTE_NOTE}</span>
                   )}
                   {geoStatus === "denied" && (
                     <>
@@ -1288,6 +1292,7 @@ export default function App() {
           大分県「傷病者の搬送及び受入れの実施基準」（令和7年4月改定）<br />
           搬送先医療機関リスト（令和8年4月1日時点）準拠<br />
           このアプリは補助ツールです。実際の搬送では必ず受入れ照会を行うこと。<br />
+          {ROUTE_INFO && <>道のり：地図データ © OpenStreetMap contributors（{ROUTE_INFO.made}時点で計算）<br /></>}
           アプリ {__APP_VERSION__}（{__BUILD_DATE__}作成）
         </div>
       </div>

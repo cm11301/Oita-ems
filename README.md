@@ -6,6 +6,8 @@
 - `src/flow.js` … 判定フロー（FLOW）
 - `src/App.jsx` … 画面（観察カード、チェックリスト、結果リスト、距離計算）
 - `src/data.js` … 医療機関データ（HOSPITAL_DATA、緯度経度）
+- `src/route.js` … 道のりの目安を表から引く（外部への問い合わせなし）
+- `src/routeTable.js` … 道のりの表（`tools/build_route_table.py` で作る自動生成ファイル。地図データ © OpenStreetMap contributors）
 - `src/depts.js` … 診療科（標榜科）データ（参考情報。九州厚生局 R8.9.1。原文と分類は verification/depts.json）
 - `src/assets/` … 観察カード原本画像
 - `build.mjs` … ビルドスクリプト
@@ -45,12 +47,21 @@ npm test        # ビルド＋自動チェック（フロー・データ・時�
 4. 変更を src/data.js に反映（新しい施設は厚生局一覧で住所・電話を確認、病院は国土地理院で座標を確認）→ tests/fixtures/original_lists.json を新リストで更新 → `npm test`
 - 2026年版で実行した場合に出る既知の差分（いずれも読み取り上のもの・確認済み）：急性心筋梗塞リストの「児玉循環器科・内科医院／秋岡医院」（1セルに2施設）、軽症外傷p57最終行の佐藤医院（杵築市）（罫線欠け）、むねむら大腸肛門病院の種別（病院化）、大分こども病院の種別の文字切れ
 
+## 道のりの表を作り直すとき
+病院の並び順は「道のりの表」（大分市を約500mのマス目に分け、各マスから各病院までの道のりkmと普通車の所要時間の目安）で決める。表の外（大分市外）や位置が取れないときは今までどおり直線距離で並べる。
+1. オープンストリートマップの地図データ（例：Geofabrik の九州の `kyushu-latest.osm.pbf`）を用意
+2. `pip install osmium` のあと `python3 tools/build_route_table.py kyushu-latest.osm.pbf`
+3. `src/routeTable.js` が作り直される → `npm test`
+- 作り直す目安：病院の追加・移転・座標の修正をしたとき、大きな道路や橋ができたとき（年1回、リスト改定のときに合わせるとよい）
+- 速さは道の種類ごとの目安（`tools/build_route_table.py` の SPEED）。渋滞・信号待ち・緊急走行は入らない
+
 ## 観察カードの枠を直したとき
 - `node tools/card_boxes_dump.mjs && python3 tools/check_card_boxes.py`（要 Pillow）で、枠の四辺が原本の線上にあるか確認（何も出なければOK）。枠の重なりは npm test で確認される
 
 ## テストの中身（tests/）
 - `flow.test.mjs`：全ノードのリンク切れ・到達性、原本フロー（P17〜21）どおりの到達先シナリオ（脊椎損傷が軽症に落ちない等）
 - `data.test.mjs`：各リストの掲載施設と並び順が原本（`tests/fixtures/original_lists.json`）と一致、値の形、座標の範囲、同一施設の住所・座標の一致、市町村と医療圏の対応
+- `route.test.mjs`：道のりの表の読み出し、並べ方（道のり→直線→距離なし）、表に全病院が入っていて値が道理に合うこと
 - `time.test.mjs`：時間帯判定（平日日中/夜間、土日、祝日・振替休日・国民の休日、年末年始、端末の時刻設定に依存しないこと）
 - `ui.test.mjs`：スマホ幅で実際に操作（外傷→脊椎損傷、妊産婦の交通外傷、軽症の科目選択、精神疾患、時間外備考の表示、圏外での起動）
 
