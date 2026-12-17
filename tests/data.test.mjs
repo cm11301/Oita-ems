@@ -151,7 +151,7 @@ test("診療科データ：一覧の折り返し（8文字ごと、語の途中�
 });
 test("診療科データ：県外の代表例（熊本医療センターは18区分すべて、周産期センターは本体と同じ）", () => {
   assert.equal(DEPT_OF["熊本医療センター"].length, DEPTS.length);
-  assert.deepEqual(DEPT_OF["久留米大学病院 総合周産期母子医療センター"], DEPT_OF["久留米大学病院"]);
+  assert.deepEqual(DEPT_OF["久留米大学病院 総合周産期母子医療センター"], DEPT_OF["久留米大学病院"].filter((k) => k !== "cardio"));
   assert.ok(DEPT_OF["熊本赤十字病院"].includes("er") && DEPT_OF["熊本赤十字病院"].includes("neurosurg"));
 });
 test("診療科データ：手で足した科（DEPT_MANUAL）は出所つきで、実在の施設・正しいキー", () => {
@@ -162,4 +162,5 @@ test("診療科データ：手で足した科（DEPT_MANUAL）は出所つきで
     for (const k of m.add) { assert.ok(keys.has(k), `${n}：不明な診療科キー ${k}`); assert.ok(DEPT_OF[n].includes(k), `${n}：${k}が入っていない`); }
   }
   assert.ok(DEPT_OF["久留米大学病院"].includes("cardio"));
+  assert.ok(!DEPT_OF["久留米大学病院 総合周産期母子医療センター"].includes("cardio"), "周産期センターには循環器内科を付けない（本体だけ）");
 });
