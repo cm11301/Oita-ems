@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """九州厚生局の一覧の診療科欄（略称まじり・行の途中で折り返し）を、アプリの18区分に分ける。
 
-parse_kouseikyoku.py の出力の depts_raw（行ごとの語のリスト）を classify(raw) に渡すと、
-(区分キーの並び, 折り返しをつないだ語のリスト) を返す。
+parse_kouseikyoku.py の出力の depts（語のリスト）を classify(toks) に渡すと、
+(区分キーの並び, 語のリスト) を返す。
+- 一覧の診療科欄は8文字ごとに語の途中でも折り返される（「整／外」「脳／外」「耳／い」）。
+  語のつなぎ方は parse_kouseikyoku.py の dept_tokens() が空白の位置で正確に決める。
+  ここで推測でつなぐと「整」「外」を別の語と読み、整形外科を落として外科を誤って付けてしまう（v1.7.9まで）
+- 内科：「内」「内科」のほか、「循環器内科」「消化器内科」など〜内科があれば内科に入れる（心療内科は除く）
 - 略称（神内・脳外・耳い・ひ 等）は ABBR、正式名（脳神経内科 等）は FULL で判定
 - 救命＝救命救急科（福岡県の一覧の略称）は救急科に入れる
 - 結果は必ず原文（verification/depts.json の raw）と見比べて確認すること
@@ -11,9 +15,9 @@ import re
 ABBR = {
  "neuro_med": {"神内","脳内"},
  "neurosurg": {"脳外"},
- "cardio": {"循"},
+ "cardio": {"循","循内"},
  "cvs": {"心外"},
- "gi": {"消","胃"},
+ "gi": {"消","胃","消内"},
  "surg": {"外"},
  "resp": {"呼","呼内"},
  "ortho": {"整外"},
@@ -50,26 +54,8 @@ FULL = {
 }
 ORDER = ["neuro_med","neurosurg","cardio","cvs","gi","surg","resp","ortho","peds","obgyn","uro","psy","plastic","derm","eye","ent","er","im"]
 
-def joined(raw):
-    """行の折り返しでちぎれた語をつなぐ。行末の語が完結していなければ次行の先頭とつなぐ"""
-    toks = []
-    for line in raw:
-        if not line:
-            continue
-        if toks and (not complete(toks[-1]) or (line[0][0] in FRAG_START and line[0] not in ALLABBR and not line[0].startswith("病理") and not line[0].startswith("泌尿器"))):
-            toks[-1] += line[0]
-            toks.extend(line[1:])
-        else:
-            toks.extend(line)
-    return toks
-
-ALLABBR = set().union(*ABBR.values()) | {"神","リハ","麻","放","リウ","アレ","こう","歯外","心内","小外","呼外","歯","矯歯","小歯","美外","皮ひ","性","気食","一般（感染）","胸外","臨床","病理"}
-FRAG_START = set("科ハ器化環尿臓経門急液視鏡分診断膚線瘍喉床析腺ウ・、）)原理眠療ビクテ学工射吸ケ泌病")
-def complete(t):
-    return t in ALLABBR or t.endswith("科") or t.endswith("）") or t.endswith(")") or t.endswith("、")
-
-def classify(raw):
-    toks = joined(raw)
+def classify(toks):
+    """toks＝診療科欄の語のリスト（parse_kouseikyoku.py の depts。行の折り返しはつないだもの）"""
     s = "|".join(toks)
     out = set()
     for k in ORDER:
