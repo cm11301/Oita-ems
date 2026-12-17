@@ -124,12 +124,11 @@ test("同じ施設はどのリストでも電話番号が同じ", () => {
   }
 });
 
-// ---- 診療科（参考情報・九州厚生局 R8.9.1）----
+// ---- 診療科（参考情報・九州厚生局 大分県R8.9.1／県外R8.12.1）----
 import { DEPTS, DEPT_OF } from "../src/depts.js";
-test("診療科データ：県内の全施設にあり、キーが正しい（県外は未収録）", () => {
+test("診療科データ：県外を含む全施設にあり、キーが正しい", () => {
   const keys = new Set(DEPTS.map(([k]) => k));
   for (const list of Object.values(HOSPITAL_DATA)) for (const h of list) {
-    if (h.area === "県外") { assert.ok(!DEPT_OF[h.name], `${h.name}：県外なのに診療科データあり`); continue; }
     assert.ok(DEPT_OF[h.name] && DEPT_OF[h.name].length > 0, `${h.name}：診療科データなし`);
     for (const k of DEPT_OF[h.name]) assert.ok(keys.has(k), `${h.name}：不明な診療科キー ${k}`);
   }
@@ -140,4 +139,9 @@ test("診療科データ：代表例（大学・県立は主要科すべて、�
   for (const n of ["大分大学医学部附属病院", "大分県立病院"])
     for (const k of ["neuro_med", "neurosurg", "cardio", "cvs", "gi", "surg", "resp", "ortho", "peds", "obgyn", "psy"]) assert.ok(DEPT_OF[n].includes(k), `${n}：${k}`);
   assert.ok(DEPT_OF["永冨脳神経外科病院"].includes("neuro_med") && DEPT_OF["永冨脳神経外科病院"].includes("neurosurg"));
+});
+test("診療科データ：県外の代表例（熊本医療センターは18区分すべて、周産期センターは本体と同じ）", () => {
+  assert.equal(DEPT_OF["熊本医療センター"].length, DEPTS.length);
+  assert.deepEqual(DEPT_OF["久留米大学病院 総合周産期母子医療センター"], DEPT_OF["久留米大学病院"]);
+  assert.ok(DEPT_OF["熊本赤十字病院"].includes("er") && DEPT_OF["熊本赤十字病院"].includes("neurosurg"));
 });

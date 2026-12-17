@@ -175,7 +175,7 @@ function CallMapButtons({ h }) {
 // 診療科（標榜科）の表示。hl に指定した科は強調する（参考情報）
 function DeptLine({ h, hl }) {
   const ds = DEPT_OF[h.name];
-  if (!ds) return <div style={{ fontSize: 11.5, color: "#9A9A93", marginTop: 4 }}>診療科：データなし（県外）</div>;
+  if (!ds) return <div style={{ fontSize: 11.5, color: "#9A9A93", marginTop: 4 }}>診療科：データなし</div>;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }} aria-label="診療科">
       {ds.map((k) => (
@@ -670,7 +670,7 @@ function DeptSearch({ myPos, homeArea, onBack }) {
       </div>
       <div style={{ background: "#FFF6E0", border: "1px solid #EBCB7A", borderRadius: 10, padding: "9px 14px", marginBottom: 12, fontSize: 12, color: "#6B4A00", lineHeight: 1.6 }}>
         ⚠️ 医療機関が届け出ている<b>診療科（標榜科）</b>の一覧です。救急の受入れ可否・夜間休日の対応・専門医の在院を示すものでは<b>ありません</b>。搬送先の選定は観察カードと実施基準のフローで行い、必ず受入れ照会をしてください。<br />
-        <span style={{ fontSize: 11, color: "#8A6D2A" }}>対象：アプリに載っている医療機関（実施基準の搬送先リスト掲載施設）。出典：{DEPT_SOURCE}。県外の施設は未収録。</span>
+        <span style={{ fontSize: 11, color: "#8A6D2A" }}>対象：アプリに載っている医療機関（実施基準の搬送先リスト掲載施設）。出典：{DEPT_SOURCE}。</span>
       </div>
       <div style={{ background: "#fff", border: "1px solid #E4E4E0", borderRadius: 10, padding: "12px 14px", marginBottom: 12 }}>
         <div style={{ fontSize: 11.5, color: "#6B6B63", fontWeight: 700, marginBottom: 8 }}>① 診療科を選択</div>
@@ -1168,7 +1168,7 @@ export default function App() {
                   {deptFilter && (
                     <div style={{ fontSize: 11, color: "#6B4A00", marginTop: 6, lineHeight: 1.6 }}>
                       ※ 届出の診療科（標榜科）での絞り込みです。その科の救急対応・当番を示すものではありません。
-                      {deptCounts.noData > 0 && `県外${deptCounts.noData}施設は診療科データがないため非表示。`}
+                      {deptCounts.noData > 0 && `${deptCounts.noData}施設は診療科データがないため非表示。`}
                     </div>
                   )}
                 </div>
