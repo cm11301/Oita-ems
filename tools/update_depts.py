@@ -3,7 +3,8 @@
 
 使い方: python3 tools/update_depts.py 大分.json [福岡.json 熊本.json ...]
 - verification/depts.json の各施設の医療機関番号（code）で一覧の施設を探し、
-  原文（raw＝行ごと、tokens＝語ごと）と分類（depts）を書き直す。src/depts.js の DEPT_OF も同じ内容にする
+  原文（raw＝行ごと、tokens＝語ごと）と分類（depts）を書き直す。src/depts.js の DEPT_OF_LIST も同じ内容にする
+  （手で足した科 DEPT_MANUAL はそのまま残り、アプリでは DEPT_OF_LIST に重ねて使われる）
 - 一覧に見つからない施設は書き換えずに名前を表示する
 - 変わった施設と区分を表示するので、原文と見比べて確認すること
 """
@@ -44,7 +45,7 @@ def main(paths):
     VER.write_text(json.dumps(ver, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     js = JS.read_text(encoding="utf-8")
     dept_of = {n: v["depts"] for n, v in ver["facilities"].items()}
-    js = re.sub(r"export const DEPT_OF = \{.*\};", lambda m: "export const DEPT_OF = " + json.dumps(dept_of, ensure_ascii=False) + ";", js)
+    js = re.sub(r"const DEPT_OF_LIST = \{.*\};", lambda m: "const DEPT_OF_LIST = " + json.dumps(dept_of, ensure_ascii=False) + ";", js)
     JS.write_text(js, encoding="utf-8")
     for name, add, rem in changed:
         print(f"{name}：追加 {add} 削除 {rem}")
