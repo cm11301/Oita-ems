@@ -140,6 +140,15 @@ test("診療科データ：代表例（大学・県立は主要科すべて、�
     for (const k of ["neuro_med", "neurosurg", "cardio", "cvs", "gi", "surg", "resp", "ortho", "peds", "obgyn", "psy"]) assert.ok(DEPT_OF[n].includes(k), `${n}：${k}`);
   assert.ok(DEPT_OF["永冨脳神経外科病院"].includes("neuro_med") && DEPT_OF["永冨脳神経外科病院"].includes("neurosurg"));
 });
+test("診療科データ：一覧の折り返し（8文字ごと、語の途中でも改行）を正しく読んでいる", () => {
+  const has = (n, k) => DEPT_OF[n].includes(k);
+  assert.ok(has("中津市立中津市民病院", "ent"), "中津市民病院：耳／い＝耳鼻咽喉科");
+  assert.ok(has("井野辺病院", "ortho") && !has("井野辺病院", "surg"), "井野辺病院：整／外＝整形外科（外科ではない）");
+  assert.ok(has("佐伯中央病院", "neurosurg") && has("佐伯中央病院", "neuro_med") && !has("佐伯中央病院", "surg"), "佐伯中央病院：脳／外・神／内");
+  assert.ok(!has("日田中央病院", "peds"), "日田中央病院：小／外＝小児外科（小児科ではない）");
+  assert.ok(!has("藤島病院", "gi"), "藤島病院：胃／外科＝胃外科（胃腸科ではない）");
+  assert.ok(has("大分県済生会日田病院", "cardio"), "済生会日田病院：心臓血管内科＝循環器内科");
+});
 test("診療科データ：県外の代表例（熊本医療センターは18区分すべて、周産期センターは本体と同じ）", () => {
   assert.equal(DEPT_OF["熊本医療センター"].length, DEPTS.length);
   assert.deepEqual(DEPT_OF["久留米大学病院 総合周産期母子医療センター"], DEPT_OF["久留米大学病院"]);

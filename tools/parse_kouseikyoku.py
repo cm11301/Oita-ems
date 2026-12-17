@@ -21,6 +21,8 @@ COLS = {  # x0 の範囲（ポイント）
 CODE_RE = re.compile(r"(\d{2}[,・]\d{4}[,・]\d|\d{3},\d{3},\d)$")
 TEL_RE = re.compile(r"^0[\d\-()]{8,13}$")  # 097-569-1021 / 0978(72)3001 / 0570-034577 など
 BED_TYPES = {"一般", "療養", "精神", "結核", "感染"}
+# 病床の行（「一般　　 82」「一般（感染）」「　　　 4」など、病床の種類と数だけの行）
+BED_LINE_RE = re.compile(r"^(?:\s|一般|療養|精神|結核|感染|（感染）|\d)+$")
 
 
 def col_of(x):
@@ -113,10 +115,37 @@ def parse(path):
                             keep.append(t)
                         j += 1
                     depts.append(keep)
+                tokens = dept_tokens(cols.get("dept", []))
                 kind = "".join("".join(w) for w in L.get("biko", []))
                 facs.append({"code": code, "name": name, "zip": z2h(zip_), "addr": z2h(addr),
-                             "tel": tel, "kind": kind, "beds": beds, "depts_raw": depts})
+                             "tel": tel, "kind": kind, "beds": beds, "depts_raw": depts,
+                             "depts": tokens})
     return {"title": title, "facilities": facs}
+
+
+def dept_tokens(chars):
+    """診療科欄を語のリストにする（行の折り返しをまたいだ語も正しくつなぐ）。
+
+    この欄は全角8文字ごとに機械的に折り返されていて、語の途中でも改行される（例「循環／器内科」「整／外」）。
+    語の区切りの全角空白は行頭・行末にもそのまま残るので、
+    行を空白も含めてそのままつなぎ、空白で区切れば元の語に戻る。
+    病床の行（「一般　　 82」など）は区切りとして扱う。
+    """
+    rows = []
+    for c in sorted(chars, key=lambda c: (round(c["top"]), c["x0"])):
+        if rows and abs(rows[-1][0] - c["top"]) < 3:
+            rows[-1][1].append(c)
+        else:
+            rows.append([c["top"], [c]])
+    text = ""
+    for _, cs in rows:
+        cs.sort(key=lambda c: c["x0"])
+        line = "".join(c["text"] for c in cs)
+        if BED_LINE_RE.match(line):
+            text += "\n"
+            continue
+        text += line
+    return [t for t in re.split(r"\s+", text) if t]
 
 
 def lines_with_top(chars):
