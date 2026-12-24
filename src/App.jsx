@@ -84,7 +84,7 @@ function distInfo(myPos, h) {
 }
 
 function kmText(km, approx) {
-  return `${approx ? "約" : ""}${km < 10 ? km.toFixed(1) : Math.round(km)}km`;
+  return `直線${approx ? " 約" : ""}${km < 10 ? km.toFixed(1) : Math.round(km)}km`;
 }
 
 // 実施基準の重症系の一覧では、診療所は病院（入院加療可）と分けて「初期対応のみ可」の欄に載っている。
@@ -114,7 +114,7 @@ function isPartialOnlyAfterHours(h, slot) {
   return h.weekdayAvail !== undefined && isPartialAvail(h, slot);
 }
 
-const APPROX_NOTE = "「約」がついた距離は、診療所のおおよその位置（町・丁目の代表地点）から測ったもので、数kmずれることがあります。";
+const APPROX_NOTE = "距離はすべて現在地からの直線距離で、道のりではありません。「約」がついた距離は、診療所のおおよその位置（町・丁目の代表地点）から測ったもので、数kmずれることがあります。";
 
 function slotInfo(slot) {
   if (slot === "weekday_day") return { label: "通常診療時間内（平日9〜18時・土曜9〜12時）", color: "#0B7A3B", icon: "☀️" };
@@ -743,7 +743,7 @@ function DeptSearch({ myPos, homeArea, onBack }) {
       {dept && (
         <>
           <div style={{ fontSize: 12.5, color: "#57574F", margin: "0 0 8px 2px" }}>
-            {DEPT_LABEL[dept]}：{list.length}施設{myPos ? "（現在地から距離順）" : ""}<br /><span style={{ fontSize: 11.5, color: "#6B6B63" }}>📞 は各医療機関の代表番号です（救急外来の直通ではありません）</span>
+            {DEPT_LABEL[dept]}：{list.length}施設{myPos ? "（現在地から直線距離の近い順）" : ""}<br /><span style={{ fontSize: 11.5, color: "#6B6B63" }}>📞 は各医療機関の代表番号です（救急外来の直通ではありません）</span>
             {near.some((h) => h.distApprox) && <><br /><span style={{ fontSize: 11.5, color: "#6B6B63" }}>{APPROX_NOTE}</span></>}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
@@ -1142,7 +1142,7 @@ export default function App() {
                   {geoStatus === "loading" && <span style={{ fontSize: 12.5, color: "#57574F" }}>📍 現在地を取得中…</span>}
                   {geoStatus === "ok" && (
                     <>
-                      <span style={{ fontSize: 12.5, color: "#0B7A3B", fontWeight: 700 }}>📍 現在地から距離順に表示中</span>
+                      <span style={{ fontSize: 12.5, color: "#0B7A3B", fontWeight: 700 }}>📍 現在地から直線距離の近い順に表示中（道のりではありません）</span>
                       <button onClick={() => setSortByDistance((v) => !v)} style={{
                         marginLeft: "auto", padding: "5px 11px",
                         background: sortByDistance ? "#0B7A3B" : "#fff",
