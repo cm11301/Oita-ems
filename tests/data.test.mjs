@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { HOSPITAL_DATA } from "../src/data.js";
+import { CLINIC_POS } from "../src/clinicPos.js";
 
 const FIXTURE = JSON.parse(fs.readFileSync(new URL("./fixtures/original_lists.json", import.meta.url), "utf8"));
 // 原本に載っているが閉院が確認された施設は除いて比較する
@@ -96,7 +97,7 @@ test("住所が市町村と食い違っていない", () => {
   }
 });
 
-test("一般診療所は座標を持たない（距離を出さない方針）", () => {
+test("一般診療所は data.js に座標を持たない（おおよその位置は clinicPos.js に分けて持つ）", () => {
   for (const [k, list] of Object.entries(HOSPITAL_DATA)) {
     for (const h of list) if (h.type === "一般診療所") assert.ok(h.lat == null && h.lng == null, `${k} / ${h.name}：診療所に座標が入っている`);
   }
@@ -163,4 +164,28 @@ test("診療科データ：手で足した科（DEPT_MANUAL）は出所つきで
   }
   assert.ok(DEPT_OF["久留米大学病院"].includes("cardio"));
   assert.ok(!DEPT_OF["久留米大学病院 総合周産期母子医療センター"].includes("cardio"), "周産期センターには循環器内科を付けない（本体だけ）");
+});
+
+test("診療所のおおよその位置（clinicPos.js）は、一般診療所の名前と一致し、大分県の範囲内", () => {
+  const clinics = new Set(Object.values(HOSPITAL_DATA).flat().filter((h) => h.type === "一般診療所").map((h) => h.name));
+  for (const [name, [lat, lng]] of Object.entries(CLINIC_POS)) {
+    assert.ok(clinics.has(name), `${name}：一般診療所の一覧にない名前`);
+    assert.ok(lat > 32.7 && lat < 33.8 && lng > 130.8 && lng < 132.1, `${name}：位置が大分県の外 ${lat},${lng}`);
+  }
+});
+
+test("位置がない診療所は、理由が verification/clinic_geo.json に残っている", () => {
+  const ver = JSON.parse(fs.readFileSync(new URL("../verification/clinic_geo.json", import.meta.url), "utf8"));
+  const clinics = new Set(Object.values(HOSPITAL_DATA).flat().filter((h) => h.type === "一般診療所").map((h) => h.name));
+  for (const name of clinics) {
+    assert.ok(ver[name], `${name}：clinic_geo.json に記録がない`);
+    if (!CLINIC_POS[name]) assert.ok(ver[name].town === null && ver[name].reason, `${name}：位置がないのに理由がない`);
+  }
+});
+
+test("重症系の一覧の診療所は、入院加療可（admitCapable）が true か false のどちらかになっている（初期対応のみの枠に分けるのに使う）", () => {
+  for (const [k, list] of Object.entries(HOSPITAL_DATA)) {
+    if (k.startsWith("light_")) continue;
+    for (const h of list) if (h.type === "一般診療所") assert.ok(typeof h.admitCapable === "boolean", `${k} / ${h.name}：admitCapable が true/false でない`);
+  }
 });
