@@ -248,3 +248,11 @@ test("小児カード：バイタルの『感ぜず』『触れず』は原本�
     assert.equal(o.tier, "abnormal"); assert.equal(o.cat, null);
   }
 });
+
+test("中毒の軽症は、中毒観察カード（poison_front_check）を通って軽症：外傷・熱傷・中毒のリストに着く（中毒のときだけ内科などのない診療所を別枠に回すのに使う）", () => {
+  assert.equal(FLOW.trauma_type_q.choices.find((c) => c.label.includes("中毒")).next, "poison_front_check");
+  assert.equal(FLOW.poison_front_check.onClear, "poison_check");
+  assert.equal(FLOW.poison_check.onClear, "trauma_age_q");
+  assert.equal(FLOW.trauma_age_q.choices.find((c) => c.label.includes("15歳以上")).next, "r_light_trauma");
+  assert.deepEqual(FLOW.r_light_trauma.dataKeys, ["light_trauma"]);
+});

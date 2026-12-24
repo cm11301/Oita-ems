@@ -94,6 +94,14 @@ function isInitOnlyClinic(h, listKey) {
   return h.type === "一般診療所" && h.admitCapable === false && !String(listKey).startsWith("light_");
 }
 
+// 実施基準の軽症（15歳以上）は「外傷・熱傷・中毒」がひとつのリストで、整形外科だけの診療所も載っている。
+// 中毒（「☠️ 中毒」を選んで中毒観察カードを通ったとき）だけ、中毒を診る科の届出がない診療所を
+// リストからは消さずに、並びの下の別枠に回す。中毒を診る科とみなすのは、内科・救急科と内科系の専門科。
+const POISON_DEPTS = ["im", "er", "gi", "resp", "cardio", "neuro_med"];
+function isPoisonOutClinic(h, listKey, poisonRoute) {
+  return poisonRoute && listKey === "light_trauma" && h.type === "一般診療所" && !(DEPT_OF[h.name] || []).some((d) => POISON_DEPTS.includes(d));
+}
+
 const APPROX_NOTE = "「約」がついた距離は、診療所のおおよその位置（町・丁目の代表地点）から測ったもので、数kmずれることがあります。";
 
 function slotInfo(slot) {
@@ -883,12 +891,13 @@ export default function App() {
 
   const isSpecialResult = resultKeys.length === 1 && (resultKeys[0] === "__arrest__" || resultKeys[0] === "__kakaritsuke__");
   const isMultiResult = resultKeys.length > 1;
+  const poisonRoute = history.includes("poison_front_check"); // 「☠️ 中毒」を選んで中毒観察カードを通った
   const rawList = useMemo(() => {
     if (resultKeys.length === 0 || isSpecialResult) return [];
     return resultKeys.flatMap((k) =>
-      (HOSPITAL_DATA[k] || []).map((h) => ({ ...h, _cat: k, _catLabel: CATEGORY_LABELS[k] || k, _initOnlyClinic: isInitOnlyClinic(h, k) }))
+      (HOSPITAL_DATA[k] || []).map((h) => ({ ...h, _cat: k, _catLabel: CATEGORY_LABELS[k] || k, _initOnlyClinic: isInitOnlyClinic(h, k), _poisonOut: isPoisonOutClinic(h, k, poisonRoute) }))
     );
-  }, [resultKeys, isSpecialResult]);
+  }, [resultKeys, isSpecialResult, poisonRoute]);
 
   const areas = useMemo(() => {
     const s = new Set(rawList.map((h) => h.area));
@@ -1012,11 +1021,13 @@ export default function App() {
   // 距離順でないとき（現在地なし・距離順オフ）は、これまでどおり診療所と位置未確認の施設を下の別枠へ。
   // 重症系の一覧の「初期対応のみ」の診療所は、距離順のときも病院と混ぜずに別枠（その中だけ距離順）。
   const byDist = !!(myPos && sortByDistance);
-  const inMain = (h) => (byDist ? h.dist != null && !h._initOnlyClinic : h.type !== "一般診療所" && h.coordVerified !== false);
-  const inInit = (h) => byDist && h.dist != null && h._initOnlyClinic;
+  const inMain = (h) => !h._poisonOut && (byDist ? h.dist != null && !h._initOnlyClinic : h.type !== "一般診療所" && h.coordVerified !== false);
+  const inInit = (h) => !h._poisonOut && byDist && h.dist != null && h._initOnlyClinic;
   const mainList = displayList.filter(inMain);
   const initList = displayList.filter(inInit);
-  const restList = displayList.filter((h) => !inMain(h) && !inInit(h));
+  // 中毒のときの、中毒を診る科（内科など）の届出がない診療所（距離順のときはこの枠の中で距離順）
+  const poisonOutList = displayList.filter((h) => h._poisonOut);
+  const restList = displayList.filter((h) => !inMain(h) && !inInit(h) && !h._poisonOut);
   const availCount = displayList.filter((h) => (h._catTags ? h._anyAvail : isAvailableNow(h, slot))).length;
 
   return (
@@ -1235,6 +1246,19 @@ export default function App() {
                       </div>
                       {initList.map((h, i) => (
                         <HospitalCard key={`i-${i}`} h={h} slot={slot} rank={i} distance={h.dist} approx={h.distApprox} showDepts={deptFilter} />
+                      ))}
+                    </>
+                  )}
+                  {/* 中毒のとき：中毒を診る科（内科など）の届出がない診療所は、リストからは消さずにこの枠へ */}
+                  {poisonOutList.length > 0 && (
+                    <>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 2px" }}>
+                        <div style={{ flex: 1, height: 1, background: "#DADAD5" }} />
+                        <span style={{ fontSize: 11.5, color: "#8C8C82", fontWeight: 700 }}>内科などの届出がない診療所（中毒には不向きの可能性）</span>
+                        <div style={{ flex: 1, height: 1, background: "#DADAD5" }} />
+                      </div>
+                      {poisonOutList.map((h, i) => (
+                        <HospitalCard key={`p-${i}`} h={h} slot={slot} rank={i} distance={byDist ? h.dist : null} approx={h.distApprox} showDepts={deptFilter} />
                       ))}
                     </>
                   )}

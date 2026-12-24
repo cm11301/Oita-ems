@@ -189,3 +189,7 @@ test("重症系の一覧の診療所は、入院加療可（admitCapable）が t
     for (const h of list) if (h.type === "一般診療所") assert.ok(typeof h.admitCapable === "boolean", `${k} / ${h.name}：admitCapable が true/false でない`);
   }
 });
+
+test("軽症：外傷・熱傷・中毒の診療所は、すべて診療科のデータがある（中毒のとき内科などのない所を別枠に回すのに使う）", () => {
+  for (const h of HOSPITAL_DATA.light_trauma) if (h.type === "一般診療所") assert.ok(Array.isArray(DEPT_OF[h.name]) && DEPT_OF[h.name].length > 0, `${h.name}：診療科のデータがない`);
+});
