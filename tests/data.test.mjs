@@ -202,3 +202,8 @@ test("軽症の一覧の平日・休日（時間外）の可否は ○(true)・�
     }
   }
 });
+
+test("中毒のとき別枠に回る診療所（内科・救急科の届出がない所）は、整形外科・外科・脳神経外科などの診療所だけで、10件", () => {
+  const out = HOSPITAL_DATA.light_trauma.filter((h) => h.type === "一般診療所" && !(DEPT_OF[h.name] || []).some((d) => ["im", "er"].includes(d)));
+  assert.equal(out.length, 10, out.map((h) => h.name).join("、"));
+});

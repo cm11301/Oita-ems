@@ -96,8 +96,9 @@ function isInitOnlyClinic(h, listKey) {
 
 // 実施基準の軽症（15歳以上）は「外傷・熱傷・中毒」がひとつのリストで、整形外科だけの診療所も載っている。
 // 中毒（「☠️ 中毒」を選んで中毒観察カードを通ったとき）だけ、中毒を診る科の届出がない診療所を
-// リストからは消さずに、並びの下の別枠に回す。中毒を診る科とみなすのは、内科・救急科と内科系の専門科。
-const POISON_DEPTS = ["im", "er", "gi", "resp", "cardio", "neuro_med"];
+// リストからは消さずに、並びの下の別枠に回す。中毒を診る科とみなすのは、内科（〜内科を含む）と救急科だけ（v1.8.3、利用者決定）。
+// 胃腸科・呼吸器科・神経内科の略称だけの届出（外科系の診療所に多い）は数えない。
+const POISON_DEPTS = ["im", "er"];
 function isPoisonOutClinic(h, listKey, poisonRoute) {
   return poisonRoute && listKey === "light_trauma" && h.type === "一般診療所" && !(DEPT_OF[h.name] || []).some((d) => POISON_DEPTS.includes(d));
 }
@@ -904,6 +905,8 @@ export default function App() {
   const isSpecialResult = resultKeys.length === 1 && (resultKeys[0] === "__arrest__" || resultKeys[0] === "__kakaritsuke__");
   const isMultiResult = resultKeys.length > 1;
   const poisonRoute = history.includes("poison_front_check"); // 「☠️ 中毒」を選んで中毒観察カードを通った
+  // 軽症の科目選択で「外傷・熱傷・中毒」を選んで来たとき（中毒かどうかアプリでは分からない）→ 並びは変えず注意書きだけ出す
+  const showPoisonHint = !poisonRoute && resultKeys.includes("light_trauma") && history[history.length - 1] === "adult_light_category_q";
   const rawList = useMemo(() => {
     if (resultKeys.length === 0 || isSpecialResult) return [];
     return resultKeys.flatMap((k) =>
@@ -1095,6 +1098,11 @@ export default function App() {
               </div>
             ) : (
               <>
+                {showPoisonHint && (
+                  <div style={{ background: "#FFF6E0", border: "1px solid #EBCB7A", borderRadius: 10, padding: "9px 14px", marginBottom: 10, fontSize: 12, color: "#6B4A00", lineHeight: 1.6 }}>
+                    ⚠️ 中毒の場合は、内科・救急科のある医療機関を優先してください。この一覧（軽症：外傷・熱傷・中毒）には、整形外科だけの診療所も載っています。
+                  </div>
+                )}
                 {isMultiResult && (
                   <div style={{ background: "#EAF1FB", border: "1px solid #C7D9F0", borderRadius: 10, padding: "9px 14px", marginBottom: 10, fontSize: 12, color: "#1A3A6B", lineHeight: 1.6 }}>
                     ℹ️ 公式フローでは以下の複数区分のリストがまとめて提示されます。各カードのタグで区分を確認してください：{resultKeys.map((k) => CATEGORY_LABELS[k] || k).join(" / ")}
