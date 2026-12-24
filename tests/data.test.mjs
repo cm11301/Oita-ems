@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { HOSPITAL_DATA } from "../src/data.js";
-import { CLINIC_POS } from "../src/clinicPos.js";
+import { CLINIC_POS, CLINIC_POS_CHECKED } from "../src/clinicPos.js";
 
 const FIXTURE = JSON.parse(fs.readFileSync(new URL("./fixtures/original_lists.json", import.meta.url), "utf8"));
 // 原本に載っているが閉院が確認された施設は除いて比較する
@@ -206,4 +206,13 @@ test("軽症の一覧の平日・休日（時間外）の可否は ○(true)・�
 test("中毒のとき別枠に回る診療所（内科・救急科の届出がない所）は、整形外科・外科・脳神経外科などの診療所だけで、10件", () => {
   const out = HOSPITAL_DATA.light_trauma.filter((h) => h.type === "一般診療所" && !(DEPT_OF[h.name] || []).some((d) => ["im", "er"].includes(d)));
   assert.equal(out.length, 10, out.map((h) => h.name).join("、"));
+});
+
+test("番地まで確かめた診療所の位置（CLINIC_POS_CHECKED）は、一般診療所の名前と一致し、出典があり、大分県の範囲内", () => {
+  const clinics = new Set(Object.values(HOSPITAL_DATA).flat().filter((h) => h.type === "一般診療所").map((h) => h.name));
+  for (const [name, { pos: [lat, lng], source }] of Object.entries(CLINIC_POS_CHECKED)) {
+    assert.ok(clinics.has(name), `${name}：一般診療所の一覧にない名前`);
+    assert.ok(source && source.length > 5, `${name}：出典がない`);
+    assert.ok(lat > 32.7 && lat < 33.8 && lng > 130.8 && lng < 132.1, `${name}：位置が大分県の外 ${lat},${lng}`);
+  }
 });
