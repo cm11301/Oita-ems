@@ -87,6 +87,13 @@ function kmText(km, approx) {
   return `${approx ? "約" : ""}${km < 10 ? km.toFixed(1) : Math.round(km)}km`;
 }
 
+// 実施基準の重症系の一覧では、診療所は病院（入院加療可）と分けて「初期対応のみ可」の欄に載っている。
+// そうした診療所は病院の距離順に混ぜず、別の枠にまとめてその中だけ距離順に並べる。
+// 軽症の一覧（light_*）や、入院加療可として載っている診療所（小児・妊産褥婦など）は病院と混ぜて距離順。
+function isInitOnlyClinic(h, listKey) {
+  return h.type === "一般診療所" && h.admitCapable === false && !String(listKey).startsWith("light_");
+}
+
 const APPROX_NOTE = "「約」がついた距離は、診療所のおおよその位置（町・丁目の代表地点）から測ったもので、数kmずれることがあります。";
 
 function slotInfo(slot) {
@@ -879,7 +886,7 @@ export default function App() {
   const rawList = useMemo(() => {
     if (resultKeys.length === 0 || isSpecialResult) return [];
     return resultKeys.flatMap((k) =>
-      (HOSPITAL_DATA[k] || []).map((h) => ({ ...h, _cat: k, _catLabel: CATEGORY_LABELS[k] || k }))
+      (HOSPITAL_DATA[k] || []).map((h) => ({ ...h, _cat: k, _catLabel: CATEGORY_LABELS[k] || k, _initOnlyClinic: isInitOnlyClinic(h, k) }))
     );
   }, [resultKeys, isSpecialResult]);
 
@@ -1003,9 +1010,13 @@ export default function App() {
 
   // 距離順のときは距離が出せる施設（診療所も含む）を上に並べ、出せない施設は下の別枠へ。
   // 距離順でないとき（現在地なし・距離順オフ）は、これまでどおり診療所と位置未確認の施設を下の別枠へ。
-  const inMain = (h) => (myPos && sortByDistance ? h.dist != null : h.type !== "一般診療所" && h.coordVerified !== false);
+  // 重症系の一覧の「初期対応のみ」の診療所は、距離順のときも病院と混ぜずに別枠（その中だけ距離順）。
+  const byDist = !!(myPos && sortByDistance);
+  const inMain = (h) => (byDist ? h.dist != null && !h._initOnlyClinic : h.type !== "一般診療所" && h.coordVerified !== false);
+  const inInit = (h) => byDist && h.dist != null && h._initOnlyClinic;
   const mainList = displayList.filter(inMain);
-  const restList = displayList.filter((h) => !inMain(h));
+  const initList = displayList.filter(inInit);
+  const restList = displayList.filter((h) => !inMain(h) && !inInit(h));
   const availCount = displayList.filter((h) => (h._catTags ? h._anyAvail : isAvailableNow(h, slot))).length;
 
   return (
@@ -1202,7 +1213,7 @@ export default function App() {
                 </div>
 
                 <div style={{ fontSize: 11.5, color: "#6B6B63", margin: "0 0 8px 2px" }}>📞 は各医療機関の代表番号です（救急外来の直通ではありません）</div>
-                {mainList.some((h) => h.distApprox && h.dist != null) && (
+                {[...mainList, ...initList].some((h) => h.distApprox && h.dist != null) && (
                   <div style={{ fontSize: 11.5, color: "#6B6B63", margin: "0 0 8px 2px" }}>📍{APPROX_NOTE}</div>
                 )}
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
@@ -1213,6 +1224,19 @@ export default function App() {
                     <div style={{ textAlign: "center", color: "#8C8C82", padding: 32, fontSize: 13, background: "#fff", borderRadius: 10 }}>
                       該当する施設がありません
                     </div>
+                  )}
+                  {/* 重症系の一覧で「初期対応のみ可」の欄に載っている診療所：病院と混ぜず、この枠の中だけ距離順 */}
+                  {initList.length > 0 && (
+                    <>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 2px" }}>
+                        <div style={{ flex: 1, height: 1, background: "#DADAD5" }} />
+                        <span style={{ fontSize: 11.5, color: "#8C8C82", fontWeight: 700 }}>初期対応のみの診療所（距離順）</span>
+                        <div style={{ flex: 1, height: 1, background: "#DADAD5" }} />
+                      </div>
+                      {initList.map((h, i) => (
+                        <HospitalCard key={`i-${i}`} h={h} slot={slot} rank={i} distance={h.dist} approx={h.distApprox} showDepts={deptFilter} />
+                      ))}
+                    </>
                   )}
                   {/* 距離を出せない施設は距離順に混ぜず、参考として末尾に別枠表示 */}
                   {restList.length > 0 && (

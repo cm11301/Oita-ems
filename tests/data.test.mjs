@@ -182,3 +182,10 @@ test("位置がない診療所は、理由が verification/clinic_geo.json に�
     if (!CLINIC_POS[name]) assert.ok(ver[name].town === null && ver[name].reason, `${name}：位置がないのに理由がない`);
   }
 });
+
+test("重症系の一覧の診療所は、入院加療可（admitCapable）が true か false のどちらかになっている（初期対応のみの枠に分けるのに使う）", () => {
+  for (const [k, list] of Object.entries(HOSPITAL_DATA)) {
+    if (k.startsWith("light_")) continue;
+    for (const h of list) if (h.type === "一般診療所") assert.ok(typeof h.admitCapable === "boolean", `${k} / ${h.name}：admitCapable が true/false でない`);
+  }
+});
