@@ -5,7 +5,7 @@ import { CARD_IMAGES } from "./assets/cardImages.js";
 import { HOSPITAL_DATA } from "./data.js";
 import { FLOW } from "./flow.js";
 import { DEPTS, DEPT_OF, DEPT_SOURCE } from "./depts.js";
-import { CLINIC_POS } from "./clinicPos.js";
+import { CLINIC_POS, CLINIC_POS_CHECKED } from "./clinicPos.js";
 
 const DEPT_LABEL = Object.fromEntries(DEPTS);
 
@@ -70,6 +70,8 @@ function haversine([la1, lo1], [la2, lo2]) {
 // 施設の位置：病院は確認済みの位置（src/data.js）、一般診療所は町・丁目の代表地点（src/clinicPos.js、おおよそ）
 function posOf(h) {
   if (h.type === "一般診療所") {
+    const c = CLINIC_POS_CHECKED[h.name]; // 番地まで確かめた位置（「約」をつけない）
+    if (c) return { lat: c.pos[0], lng: c.pos[1], approx: false };
     const p = CLINIC_POS[h.name];
     return p ? { lat: p[0], lng: p[1], approx: true } : null;
   }
