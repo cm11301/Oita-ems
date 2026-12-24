@@ -45,8 +45,8 @@ test("外傷：脊椎（髄）損傷 → 脊椎損傷リストが距離順で出
   await page.waitForTimeout(800);
   const body = await page.innerText("body");
   assert.match(body, /重症外傷：脊椎（髄）損傷対応/);
-  assert.match(body, /現在地から距離順/);
-  assert.match(body, /📍\d+(\.\d)?km/);
+  assert.match(body, /現在地から直線距離の近い順/);
+  assert.match(body, /📍直線\d+(\.\d)?km/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -255,7 +255,7 @@ test("開始画面の『診療科から探す（参考）』：神経内科を�
   await page.waitForTimeout(400);
   const body = await page.innerText("body");
   assert.match(body, /救急の受入れ可否・夜間休日の対応・専門医の在院を示すものではありません/);
-  assert.match(body, /脳神経内科・神経内科：\d+施設（現在地から距離順）/);
+  assert.match(body, /脳神経内科・神経内科：\d+施設（現在地から直線距離の近い順）/);
   assert.match(body, /実施基準の掲載リスト：/);
   assert.match(body, /大分赤十字病院/);
   assert.ok((await page.locator('a[href^="tel:"]').count()) > 3);

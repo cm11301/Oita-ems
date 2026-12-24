@@ -193,3 +193,12 @@ test("重症系の一覧の診療所は、入院加療可（admitCapable）が t
 test("軽症：外傷・熱傷・中毒の診療所は、すべて診療科のデータがある（中毒のとき内科などのない所を別枠に回すのに使う）", () => {
   for (const h of HOSPITAL_DATA.light_trauma) if (h.type === "一般診療所") assert.ok(Array.isArray(DEPT_OF[h.name]) && DEPT_OF[h.name].length > 0, `${h.name}：診療科のデータがない`);
 });
+
+test("軽症の一覧の平日・休日（時間外）の可否は ○(true)・△(partial)・×(false)・記載なし(null) のどれか（時間外に△を別枠にするのに使う）", () => {
+  for (const [k, list] of Object.entries(HOSPITAL_DATA)) {
+    if (!k.startsWith("light_")) continue;
+    for (const h of list) for (const f of ["weekdayAvail", "holidayAvail"]) {
+      assert.ok([true, false, "partial", null].includes(h[f]), `${k} / ${h.name}：${f} が想定外の値（${h[f]}）`);
+    }
+  }
+});
