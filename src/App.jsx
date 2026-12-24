@@ -102,6 +102,18 @@ function isPoisonOutClinic(h, listKey, poisonRoute) {
   return poisonRoute && listKey === "light_trauma" && h.type === "一般診療所" && !(DEPT_OF[h.name] || []).some((d) => POISON_DEPTS.includes(d));
 }
 
+// 軽症の一覧の時間外（休日・診療時間外）で「△：かかりつけ可」の施設か。
+// 時間外は△の施設を○の施設と混ぜず、○の下の「かかりつけの人なら可」の枠にまとめる（その中は距離順）。日中は変えない。
+// 複数の区分をまとめたカードは、対応可の区分がすべて△のときだけ△扱い。
+function isPartialOnlyAfterHours(h, slot) {
+  if (slot === "weekday_day") return false;
+  if (h._catTags) {
+    const ok = h._catTags.filter((t) => t.avail);
+    return ok.length > 0 && ok.every((t) => t.raw.weekdayAvail !== undefined && isPartialAvail(t.raw, slot));
+  }
+  return h.weekdayAvail !== undefined && isPartialAvail(h, slot);
+}
+
 const APPROX_NOTE = "「約」がついた距離は、診療所のおおよその位置（町・丁目の代表地点）から測ったもので、数kmずれることがあります。";
 
 function slotInfo(slot) {
@@ -1023,7 +1035,9 @@ export default function App() {
   const byDist = !!(myPos && sortByDistance);
   const inMain = (h) => !h._poisonOut && (byDist ? h.dist != null && !h._initOnlyClinic : h.type !== "一般診療所" && h.coordVerified !== false);
   const inInit = (h) => !h._poisonOut && byDist && h.dist != null && h._initOnlyClinic;
-  const mainList = displayList.filter(inMain);
+  // 時間外の軽症の一覧で△（かかりつけ可）の施設は、○の下の「かかりつけの人なら可」の枠へ（その中は距離順）
+  const partialList = displayList.filter((h) => inMain(h) && isPartialOnlyAfterHours(h, slot));
+  const mainList = displayList.filter((h) => inMain(h) && !isPartialOnlyAfterHours(h, slot));
   const initList = displayList.filter(inInit);
   // 中毒のときの、中毒を診る科（内科など）の届出がない診療所（距離順のときはこの枠の中で距離順）
   const poisonOutList = displayList.filter((h) => h._poisonOut);
@@ -1224,7 +1238,7 @@ export default function App() {
                 </div>
 
                 <div style={{ fontSize: 11.5, color: "#6B6B63", margin: "0 0 8px 2px" }}>📞 は各医療機関の代表番号です（救急外来の直通ではありません）</div>
-                {[...mainList, ...initList].some((h) => h.distApprox && h.dist != null) && (
+                {[...mainList, ...partialList, ...initList].some((h) => h.distApprox && h.dist != null) && (
                   <div style={{ fontSize: 11.5, color: "#6B6B63", margin: "0 0 8px 2px" }}>📍{APPROX_NOTE}</div>
                 )}
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
@@ -1235,6 +1249,19 @@ export default function App() {
                     <div style={{ textAlign: "center", color: "#8C8C82", padding: 32, fontSize: 13, background: "#fff", borderRadius: 10 }}>
                       該当する施設がありません
                     </div>
+                  )}
+                  {/* 時間外の軽症の一覧で「△：かかりつけ可」の施設：○の施設と混ぜず、この枠の中だけ距離順 */}
+                  {partialList.length > 0 && (
+                    <>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "10px 0 2px" }}>
+                        <div style={{ flex: 1, height: 1, background: "#DADAD5" }} />
+                        <span style={{ fontSize: 11.5, color: "#8C8C82", fontWeight: 700 }}>かかりつけの人なら可（△）{byDist ? "・距離順" : ""}</span>
+                        <div style={{ flex: 1, height: 1, background: "#DADAD5" }} />
+                      </div>
+                      {partialList.map((h, i) => (
+                        <HospitalCard key={`k-${i}`} h={h} slot={slot} rank={i} distance={h.dist} approx={h.distApprox} showDepts={deptFilter} />
+                      ))}
+                    </>
                   )}
                   {/* 重症系の一覧で「初期対応のみ可」の欄に載っている診療所：病院と混ぜず、この枠の中だけ距離順 */}
                   {initList.length > 0 && (
