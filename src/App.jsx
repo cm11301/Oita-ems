@@ -788,6 +788,10 @@ export default function App() {
   const [deptFilter, setDeptFilter] = useState(null); // 結果画面の「診療科で絞り込む（参考）」
 
   React.useEffect(() => { setChecklistChecked(new Set()); setCardSelections({}); }, [nodeId]);
+  // 次へ・戻る・最初からやり直す・結果一覧に切り替わったときは、画面を一番上から表示する
+  // （前の画面で下までスクロールしていても、新しい画面の途中から出ないように）。
+  // 結果一覧の中での絞り込み・並べ替えは nodeId も resultKeys も変わらないので、位置はそのまま
+  React.useLayoutEffect(() => { window.scrollTo(0, 0); }, [nodeId, resultKeys]);
 
   const toggleChecklistItem = (id) => {
     setChecklistChecked((prev) => {
